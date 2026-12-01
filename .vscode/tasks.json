@@ -1,0 +1,12 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "Workshop: serve disposable billing API",
+			"type": "shell",
+			"command": "$env:MEDCLAIM_DB = Join-Path ([System.IO.Path]::GetTempPath()) 'medclaim-workshop-api.db'; if (Test-Path -LiteralPath $env:MEDCLAIM_DB) { throw 'Workshop database already exists; choose a fresh path before reseeding.' }; & '.\\.venv\\Scripts\\python.exe' 'seed\\build_seed.py' $env:MEDCLAIM_DB; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; & '.\\.venv\\Scripts\\python.exe' -m uvicorn medclaim.api:app --host 127.0.0.1 --port 8000",
+			"isBackground": true,
+			"problemMatcher": []
+		}
+	]
+}
