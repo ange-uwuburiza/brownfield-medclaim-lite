@@ -22,13 +22,15 @@ root era-3 conventions.
 - **Balance:** `charges - adjustments - remittance payments`. Contract allowance
   estimates never affect the balance.
 - **Safety:** never log patient names or MRNs.
-- **Legacy:** `build_statement()` has limited test coverage despite its stale
-  "No tests" comment; add safety-net tests before changing it.
+- **Legacy:** `build_statement()` has characterization coverage in
+  `tests/test_statement_characterization.py`, including known defects.
+  Extend that safety net before changing behavior.
   `render_statement_legacy()` is frozen and has one caller; do not change it,
   remove it, or add callers
   ([ADR-004](../../docs/adr/ADR-004-deprecate-legacy-statement-renderer.md)).
   `member_aging()` is unfinished; do not extend it.
 - **Tests:** add focused pytest coverage before behavior changes, including
   renewed contracts, tri-state voids, cents-based totals, adjustments, and
-  remittance balances. Existing coverage is in `tests/test_contracts.py`,
+  remittance balances, exact text, and persistence. Existing coverage is in
+  `tests/test_statement_characterization.py`, `tests/test_contracts.py`,
   `tests/test_statement_history.py`, and `tests/test_claims.py`.
