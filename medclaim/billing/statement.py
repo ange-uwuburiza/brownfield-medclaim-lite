@@ -37,10 +37,23 @@ class _ClaimTotals:
         return self.charges - self.adjustments - self.payments
 
 
+@dataclass
+class _RenderedStatement:
+    lines: list[StatementLine]
+    text: str
+
+
 def _aggregate_claims(
-    conn: sqlite3.Connection, claim_rows: list[sqlite3.Row],
+    conn: sqlite3.Connection, patient_id: str,
 ) -> _ClaimTotals:
-    """Collect claim amounts and actual remittances in service-date order."""
+    """Load active claims and sum cents and remittances in service-date order."""
+    claim_rows = conn.execute(
+        "select id, patient_id, payer_id, service_date, amount_cents, "
+        "adjustment_cents, status, is_deleted "
+        "from claims where patient_id = ? and is_deleted is not 1 "
+        "order by service_date",
+        (patient_id,),
+    ).fetchall()
     total_charges = 0
     total_adjustments = 0
     total_payments = 0
@@ -157,6 +170,24 @@ def _age_claims(working: list[_WorkingClaim]) -> dict[str, int]:
 
 
 def _render_statement(
+    patient_id: str,
+    payer_id: str,
+    contract: Contract | None,
+    as_of: str,
+    allowed_rate: int,
+    totals: _ClaimTotals,
+) -> _RenderedStatement:
+    """Prepare display lines, estimates, aging, and text without database access."""
+    lines, estimated_patient_due = _prepare_statement_lines(totals.working, allowed_rate)
+    aging = _age_claims(totals.working)
+    text = _render_statement_text(
+        patient_id, payer_id, contract, as_of, allowed_rate,
+        totals, estimated_patient_due, aging,
+    )
+    return _RenderedStatement(lines, text)
+
+
+def _render_statement_text(
     patient_id: str,
     payer_id: str,
     contract: Contract | None,
@@ -300,23 +331,14 @@ def build_statement(patient_id):
                              total_adjustments_cents=0, balance_cents=0, lines=[])
         payer_id = patient["payer_id"]
 
-        claim_rows = conn.execute(
-            "select id, patient_id, payer_id, service_date, amount_cents, "
-            "adjustment_cents, status, is_deleted "
-            "from claims where patient_id = ? and is_deleted is not 1 "
-            "order by service_date",
-            (patient_id,),
-        ).fetchall()
-        totals = _aggregate_claims(conn, claim_rows)
+        totals = _aggregate_claims(conn, patient_id)
         contract, as_of, allowed_rate = _resolve_statement_contract(
             payer_id, totals.newest_service_date,
         )
-        lines, estimated_patient_due = _prepare_statement_lines(totals.working, allowed_rate)
         balance = totals.balance
-        aging = _age_claims(totals.working)
-        statement_text = _render_statement(
+        rendered = _render_statement(
             patient["patient_id"], payer_id, contract, as_of, allowed_rate,
-            totals, estimated_patient_due, aging,
+            totals,
         )
 
         statement_id = "STMT-" + uuid.uuid4().hex[:12]
@@ -340,8 +362,8 @@ def build_statement(patient_id):
         total_charges_cents=totals.charges,
         total_adjustments_cents=totals.adjustments,
         balance_cents=balance,
-        lines=lines,
+        lines=rendered.lines,
         statement_id=statement_id,
     )
-    stmt.rendered_text = statement_text
+    stmt.rendered_text = rendered.text
     return stmt
