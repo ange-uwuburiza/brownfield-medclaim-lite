@@ -9,6 +9,7 @@ from __future__ import annotations
 from fastapi import FastAPI, HTTPException, Response
 from pydantic import BaseModel
 
+from medclaim.billing.csv_export import render_statement_csv
 from medclaim.billing.history import get_statement_history
 from medclaim.billing.render_legacy import render_statement_legacy
 from medclaim.billing.statement import build_statement
@@ -48,6 +49,16 @@ def patient_statement(patient_id: str) -> StatementOut:
             )
             for ln in stmt.lines
         ],
+    )
+
+
+@app.get("/patients/{patient_id}/statement.csv")
+def patient_statement_csv(patient_id: str) -> Response:
+    """Export the current statement using the same builder as the JSON endpoint."""
+    return Response(
+        content=render_statement_csv(build_statement(patient_id)),
+        media_type="text/csv",
+        headers={"Content-Disposition": 'attachment; filename="statement.csv"'},
     )
 
 

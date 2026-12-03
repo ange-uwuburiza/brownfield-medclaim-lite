@@ -44,6 +44,25 @@ docs/               domain primer, ADRs, tickets
 
 ## Notes for newcomers
 
+### Statement CSV export
+
+`GET /patients/{patient_id}/statement.csv` downloads the patient's current
+statement as `statement.csv`. It uses the same statement builder as the JSON
+endpoint, including persisting the generated statement totals.
+
+The CSV columns are `claim_id`, `service_date`, `charge`, `is_voided`,
+`total_charges`, `total_adjustments`, and `balance`. Each statement line fills
+the first four columns; the final `TOTALS` row fills the last three. All amounts
+are dollars and cents with two decimal places, without a currency symbol.
+Flags are `true` or `false`. Modern voided claims are excluded, and active claims
+with a NULL deletion flag remain included. Balance subtracts both adjustments
+and remittance payments.
+
+Like the JSON endpoint, patients with no claims (or an unknown patient id)
+produce an empty statement: the CSV contains its header and zero totals.
+
+### Working with the codebase
+
 - Money is integer **cents** everywhere. Some old comments say dollars; the
   comments are wrong, the integers are right.
 - `make test` runs against a throwaway database, never your dev one.
