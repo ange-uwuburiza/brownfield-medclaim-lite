@@ -9,11 +9,9 @@ root era-3 conventions.
 - **Identifiers:** use `patient_id` in new code, not `pat_id` or `member_ref`.
 - **Contracts:** read
   [ADR-003](../../docs/adr/ADR-003-contract-resolution-by-date.md).
-  Resolve by each claim's service date using `contract_for_date()`. Statement
-  code uses the `resolve_contract(payer_id, service_date)` wrapper, but that
-  wrapper currently calls `current_contract()` and ignores the date. Do not
-  assume it is date-aware; address this defect only in a relevant task with
-  regression tests. `current_contract()` ignores renewals and is unsuitable
+  Resolve by each claim's service date using the date-aware
+  `resolve_contract(payer_id, service_date)` wrapper over `contract_for_date()`.
+  `current_contract()` ignores renewals and is unsuitable
   for older claims.
 - **Voids/history:** read
   [ADR-002](../../docs/adr/ADR-002-claim-soft-delete-and-voiding.md).

@@ -22,7 +22,10 @@ def test_build_statement_calls_contract_service(client, mocker):
     mock_contracts = mocker.patch("medclaim.billing.statement.resolve_contract")
     mock_contracts.return_value = Contract(rate_pct=80)
     build_statement(patient_id="P-1042")
-    mock_contracts.assert_called_once()
+    assert mock_contracts.call_args_list == [
+        mocker.call("BCBS-001", "2024-04-11"),
+        mocker.call("BCBS-001", "2024-03-04"),
+    ]
 
 
 def test_statement_totals_sum_to_balance(client, seed):

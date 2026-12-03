@@ -43,13 +43,11 @@ still use the *old* rate. Using "the current contract" for an older claim bills
 it wrong. This matters most at year boundaries, e.g., a December visit billed in
 January.
 
-Two caveats in the current code (see `docs/adr/ADR-003`):
-
-- `resolve_contract()` ignores the service date and returns the latest contract.
-  This is a documented defect, not behavior to copy.
-- The statement resolves the contract once, using the *newest* claim's service
-  date, and applies that rate to every claim. Fixing `resolve_contract()` alone
-  would not make each claim use the rate in force on its own service date.
+`resolve_contract()` uses the date-aware lookup (see
+[ADR-003](adr/ADR-003-contract-resolution-by-date.md)). Statements resolve rates
+for each distinct claim service date using the patient's payer. The header
+shows the contract as of the newest claim's date; individual estimates use
+their own service dates. If no contract applies, the allowed rate is zero.
 
 ## Voiding
 

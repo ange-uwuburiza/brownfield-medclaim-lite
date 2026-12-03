@@ -11,10 +11,9 @@ Follow the [repository instructions](../../AGENTS.md) and the canonical
   Add focused pytest safety-net coverage before changing behavior.
 - Use integer cents and `patient_id`; never use floating-point money or log
   patient names or MRNs.
-- Read ADR-003 before contract work. Contracts should use each claim's service
-  date, but `resolve_contract()` currently ignores it. Characterization and
-  behavior-preserving refactoring must retain that defect until a separate,
-  explicitly approved fix.
+- Read ADR-003 before contract work. Use the date-aware `resolve_contract()`
+  wrapper for each claim's service date; do not apply the newest claim's rate
+  to every claim on a statement.
 - Read ADR-002 before void/history work. Keep `is_deleted IS NOT 1`, including
   active NULL rows. Use `void_claim()` for new voids and preserve audit records.
 - Balance is charges minus adjustments minus remittance payments; allowance

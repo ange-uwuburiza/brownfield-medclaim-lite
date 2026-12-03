@@ -97,7 +97,7 @@ def _aggregate_claims(
 def _resolve_statement_contract(
     payer_id: str, newest_service_date: str | None,
 ) -> tuple[Contract | None, str, int]:
-    """Preserve the single newest-date lookup, including ADR-003's known defect."""
+    """Resolve the header contract, using today's date for an empty statement."""
     if newest_service_date is not None:
         as_of = newest_service_date
     else:
@@ -111,7 +111,7 @@ def _resolve_statement_contract(
 
 
 def _prepare_statement_lines(
-    working: list[_WorkingClaim], allowed_rate: int,
+    working: list[_WorkingClaim], allowed_rates: dict[str, int],
 ) -> tuple[list[StatementLine], int]:
     """Attach informational estimates without changing the actual balance."""
     lines: list[StatementLine] = []
@@ -121,7 +121,7 @@ def _prepare_statement_lines(
         adjustment = w["adjustment"]
         paid = w["paid"]
 
-        expected_allowed = (charge * allowed_rate) // 100
+        expected_allowed = (charge * allowed_rates[w["service_date"]]) // 100
         w["expected_allowed"] = expected_allowed
 
         if paid > 0:
@@ -176,9 +176,10 @@ def _render_statement(
     as_of: str,
     allowed_rate: int,
     totals: _ClaimTotals,
+    allowed_rates: dict[str, int],
 ) -> _RenderedStatement:
     """Prepare display lines, estimates, aging, and text without database access."""
-    lines, estimated_patient_due = _prepare_statement_lines(totals.working, allowed_rate)
+    lines, estimated_patient_due = _prepare_statement_lines(totals.working, allowed_rates)
     aging = _age_claims(totals.working)
     text = _render_statement_text(
         patient_id, payer_id, contract, as_of, allowed_rate,
@@ -335,10 +336,16 @@ def build_statement(patient_id):
         contract, as_of, allowed_rate = _resolve_statement_contract(
             payer_id, totals.newest_service_date,
         )
+        allowed_rates = {as_of: allowed_rate}
+        for claim in totals.working:
+            service_date = claim["service_date"]
+            if service_date not in allowed_rates:
+                _, _, rate = _resolve_statement_contract(payer_id, service_date)
+                allowed_rates[service_date] = rate
         balance = totals.balance
         rendered = _render_statement(
             patient["patient_id"], payer_id, contract, as_of, allowed_rate,
-            totals,
+            totals, allowed_rates,
         )
 
         statement_id = "STMT-" + uuid.uuid4().hex[:12]

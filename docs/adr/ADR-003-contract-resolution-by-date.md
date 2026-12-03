@@ -1,6 +1,6 @@
 # ADR-003: Contract resolution should use the claim service date
 
-**Status:** Accepted — **not yet enforced everywhere**
+**Status:** Accepted - enforced for statements (T-101)
 **Date:** 2023
 
 ## Context
@@ -23,7 +23,12 @@ so there is one place to get this right.
 
 ## Status note
 
-At time of writing, `resolve_contract` is **not** consistently using the service
-date. This is documented here and left as-is; it surfaces as wrong allowed
-amounts on statements that include claims from before a payer's most recent
-renewal (most visibly, late-December care billed in January). Tracked, not fixed.
+T-101 corrects `resolve_contract` to delegate to `contract_for_date`. Statements
+resolve a rate for each distinct claim service date, rather than applying the
+newest claim's rate to all claims. Effective and end dates are inclusive; no
+applicable contract retains the existing zero-allowance estimate behavior.
+
+The patient's payer remains the statement payer. The header describes its
+contract on the newest service date (today for an empty statement), while each
+claim's informational estimate uses its own date. Actual balances and stored
+totals remain charges minus adjustments minus remittance payments.

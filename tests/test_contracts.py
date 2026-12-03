@@ -1,4 +1,21 @@
+import pytest
+
 from medclaim.billing import contracts
+
+
+@pytest.mark.parametrize(
+    ("service_date", "rate"),
+    [("2023-12-28", 80), ("2023-12-31", 80), ("2024-01-01", 70)],
+)
+def test_resolution_uses_service_date(client: str, service_date: str, rate: int) -> None:
+    contract = contracts.resolve_contract("BCBS-001", service_date)
+    assert contract is not None
+    assert contract.rate_pct == rate
+
+
+def test_resolution_without_applicable_contract(client: str) -> None:
+    assert contracts.resolve_contract("BCBS-001", "2022-12-31") is None
+    assert contracts.resolve_contract("NO-CONTRACT", "2024-06-15") is None
 
 
 def test_current_bcbs_rate(client):

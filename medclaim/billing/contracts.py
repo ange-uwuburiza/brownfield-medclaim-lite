@@ -53,7 +53,6 @@ def contract_for_date(payer_id, service_date):
     return _row_to_contract(row)
 
 
-def resolve_contract(payer_id, service_date):
-    # single entry point for statement code. ADR-003 says this should resolve by
-    # service date; today it takes the quick path. left as-is (see the ADR).
-    return current_contract(payer_id)
+def resolve_contract(payer_id: str, service_date: str) -> Contract | None:
+    """Resolve the payer contract in force on the claim's service date."""
+    return contract_for_date(payer_id, service_date)

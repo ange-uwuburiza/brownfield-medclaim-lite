@@ -36,8 +36,7 @@
   path, which also records the audit log
   ([ADR-002](docs/adr/ADR-002-claim-soft-delete-and-voiding.md)).
 - Billing contracts depend on each claim's service date, not today's date.
-  `resolve_contract()` currently ignores that date: this is a documented defect,
-  not behavior to copy. Fix it only within an explicitly relevant task
+  Use the date-aware `resolve_contract()` wrapper for each claim's date
   ([ADR-003](docs/adr/ADR-003-contract-resolution-by-date.md)).
 - Balance is charges minus adjustments minus remittance payments. Contract
   allowance estimates are informational and never change the balance.

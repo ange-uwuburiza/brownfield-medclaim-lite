@@ -142,7 +142,7 @@ Messages
     ) == [("STMT-123456781234", account.patient_id, "2024-07-01T12:00:00", 10_001, 0, 10_001)]
 
 
-def test_multiple_months_statuses_use_patient_payer_once(
+def test_multiple_months_statuses_use_patient_payer_per_date(
     account: Account, mocker: MockerFixture,
 ) -> None:
     account.claim("C-FEB-LATE", 5_000, service_date="2024-02-20", status="denied")
@@ -159,7 +159,11 @@ def test_multiple_months_statuses_use_patient_payer_once(
     assert [line.claim_id for line in result.lines] == ["C-JAN", "C-FEB", "C-FEB-LATE"]
     assert (result.total_charges_cents, result.total_adjustments_cents,
             result.balance_cents) == (35_000, 0, 35_000)
-    resolver.assert_called_once_with("BCBS-001", "2024-02-20")
+    assert resolver.call_args_list == [
+        mocker.call("BCBS-001", "2024-02-20"),
+        mocker.call("BCBS-001", "2024-01-15"),
+        mocker.call("BCBS-001", "2024-02-01"),
+    ]
     assert text.index("Service month 2024-01") < text.index("Service month 2024-02")
     assert "  C-FEB             20000 [adjudicated]" in text
     assert "  C-FEB-LATE         5000 [denied]" in text
@@ -238,21 +242,24 @@ def test_legacy_audit_only_void_still_appears_current_defect(account: Account) -
     assert "C-LEGACY" in rendered(result)
 
 
-@pytest.mark.parametrize("service_date", ["2023-12-31", "2024-01-01"])
-def test_boundary_claim_uses_latest_contract_current_defect(
-    account: Account, service_date: str,
+@pytest.mark.parametrize(
+    ("service_date", "rate", "estimate"),
+    [("2023-12-28", 80, 2_000), ("2023-12-31", 80, 2_000), ("2024-01-01", 70, 3_000)],
+)
+def test_boundary_claim_uses_service_date_contract(
+    account: Account, service_date: str, rate: int, estimate: int,
 ) -> None:
     account.claim(charge=10_000, service_date=service_date)
 
     result = statement.build_statement(account.patient_id)
     text = rendered(result)
 
-    assert f"Contract as of {service_date}: 70% allowed" in text
-    assert "Estimated to owe        3000" in text
+    assert f"Contract as of {service_date}: {rate}% allowed" in text
+    assert f"Estimated to owe  {estimate:10d}" in text
     assert result.balance_cents == 10_000
 
 
-def test_cross_boundary_claims_share_one_newest_date_resolution(
+def test_cross_boundary_claims_use_individual_service_dates(
     account: Account, mocker: MockerFixture,
 ) -> None:
     account.claim("C-OLD", 10_000, service_date="2023-12-31")
@@ -261,9 +268,17 @@ def test_cross_boundary_claims_share_one_newest_date_resolution(
 
     result = statement.build_statement(account.patient_id)
 
-    resolver.assert_called_once_with("BCBS-001", "2024-01-01")
+    assert resolver.call_args_list == [
+        mocker.call("BCBS-001", "2024-01-01"),
+        mocker.call("BCBS-001", "2023-12-31"),
+    ]
     assert result.balance_cents == result.total_charges_cents == 20_000
-    assert "Estimated to owe        6000" in rendered(result)
+    assert "  C-OLD             10000\n      you may owe (est)      2000" in rendered(result)
+    assert "  C-NEW             10000\n      you may owe (est)      3000" in rendered(result)
+    assert "Estimated to owe        5000" in rendered(result)
+    assert account.rows(
+        "SELECT total_charges_cents, total_adjustments_cents, balance_cents FROM statements"
+    ) == [(20_000, 0, 20_000)]
 
 
 def test_partial_remittances_reduce_balance_but_suppress_aging_and_estimate(
@@ -374,6 +389,24 @@ def test_missing_contract_estimates_full_charge(account: Account) -> None:
     assert result.balance_cents == 10_000
     assert "Contract as of" not in rendered(result)
     assert "Estimated to owe       10000" in rendered(result)
+
+
+def test_missing_historical_contract_does_not_use_newer_claim_rate(account: Account) -> None:
+    account.claim("C-UNCOVERED", 10_001, service_date="2022-12-31", adjustment=801)
+    account.claim("C-COVERED", 10_001, service_date="2023-12-31", is_deleted=None)
+    account.claim("C-PAID", 10_000, service_date="2024-01-01", adjustment=500)
+    account.payment("R-PARTIAL", "C-PAID", 2_500)
+
+    result = statement.build_statement(account.patient_id)
+    text = rendered(result)
+
+    assert (result.total_charges_cents, result.total_adjustments_cents,
+            result.balance_cents) == (30_002, 1_301, 26_201)
+    assert "Estimated to owe       11201" in text
+    assert "Aging  0-30 0  31-60 0  61-90 0  90+ 11201" in text
+    assert account.rows(
+        "SELECT total_charges_cents, total_adjustments_cents, balance_cents FROM statements"
+    ) == [(30_002, 1_301, 26_201)]
 
 
 @pytest.mark.parametrize(("payment", "balance"), [(10_000, 0), (12_000, -2_000)])

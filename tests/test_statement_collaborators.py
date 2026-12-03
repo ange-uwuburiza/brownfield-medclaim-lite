@@ -93,14 +93,20 @@ def test_resolution_without_claims_uses_current_utc_date(mocker: MockerFixture) 
     resolver.assert_called_once_with("NO-CONTRACT", "2024-07-01")
 
 
-@pytest.mark.parametrize("service_date", ["2023-12-31", "2024-01-01"])
-def test_resolution_retains_latest_contract_boundary_defect(
-    client: str, service_date: str,
+@pytest.mark.parametrize(
+    ("service_date", "expected"),
+    [
+        ("2023-12-31", Contract(80, "BCBS-001", "2023-01-01", "2023-12-31")),
+        ("2024-01-01", Contract(70, "BCBS-001", "2024-01-01", None)),
+    ],
+)
+def test_resolution_uses_contract_at_boundary(
+    client: str, service_date: str, expected: Contract,
 ) -> None:
     contract, as_of, rate = statement._resolve_statement_contract("BCBS-001", service_date)
 
-    assert contract == Contract(70, "BCBS-001", "2024-01-01", None)
-    assert (as_of, rate) == (service_date, 70)
+    assert contract == expected
+    assert (as_of, rate) == (service_date, expected.rate_pct)
 
 
 def test_renderer_needs_no_database_and_preserves_exact_empty_output(
@@ -112,7 +118,7 @@ def test_renderer_needs_no_database_and_preserves_exact_empty_output(
 
     result = statement._render_statement(
         "P-TEST", "NO-CONTRACT", None, "2024-07-01", 0,
-        statement._ClaimTotals(0, 0, 0, None, []),
+        statement._ClaimTotals(0, 0, 0, None, []), {},
     )
 
     assert result.lines == []
@@ -160,7 +166,7 @@ def test_renderer_keeps_cents_rounding_estimate_clamping_and_partial_payment_rul
 
     result = statement._render_statement(
         "P-TEST", "BCBS-001", Contract(70, "BCBS-001", "2024-01-01"),
-        "2024-01-01", 70, totals,
+        "2024-01-01", 70, totals, {"2024-01-01": 70},
     )
 
     assert result.lines == [StatementLine("C-TEST", "2024-01-01", 10_001, False)]
